@@ -529,7 +529,6 @@ h1 {
   height: var(--nav-height);
   /* nearly opaque, so signposts sliding away underneath don't shine through */
   background: color-mix(in srgb, var(--paper) 97%, transparent);
-  backdrop-filter: blur(10px);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -547,6 +546,17 @@ h1 {
 }
 
 .nav::-webkit-scrollbar { display: none; }
+
+/* Faded edges where links are scrolled out of view (classes set by JS) */
+.nav.has-more-right {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+.nav.has-more-left {
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
+}
+.nav.has-more-left.has-more-right {
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
 
 .nav a {
   font-family: var(--font-mono);
@@ -1175,6 +1185,16 @@ footer p {
 
   .js .stage .project.is-active .project-body { opacity: 1; }
 
+  /* Closed waypoints are clickable and open their entry */
+  .js .stage .project:not(.is-active) .project-body { cursor: pointer; }
+  .js .stage .project:not(.is-active) .project-body:hover { opacity: 0.85; }
+  .js .stage .project:not(.is-active) .project-body:hover h3 { color: var(--accent); }
+  .js .stage .project-body h3:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
   .js .stage .project-body h3 {
     font-size: 1.2rem;
     margin-bottom: 6px;
@@ -1404,6 +1424,41 @@ footer p {
   .container { padding: 0 16px; }
   .identity { gap: 16px; }
   .portrait { width: 80px; height: 80px; }
+
+  /* The role list wraps to more lines here, so the sign gets taller; a wider
+     tip keeps the arrow from turning into a thin sliver. */
+  .nav { padding: 0 4px; gap: 0; }
+  .nav a { padding: 0 10px; font-size: 0.75rem; letter-spacing: 0.04em; }
+
+  .hero-sign { --tip-width: 64px; width: 100%; }
+  .hero-sign-arrow .hero-sign-caption { padding: 12px 14px 2px 16px; }
+  .hero-sign-arrow ul { padding: 0 14px 14px 16px; font-size: 1rem; }
+}
+
+/* Chapter signposts have a fixed height, so their name must stay on one line */
+@media (max-width: 400px) {
+  .chapter-heading h2,
+  .chapter-heading { font-size: 1.1rem; }
+  .signpost-name { white-space: nowrap; padding: 0 12px; }
+  .signpost-index { padding: 0 9px; }
+  .signpost::after { flex-basis: 24px; }
+
+  /* Keep "Summer 2027" and the caption on one line so the sign stays compact */
+  .hero-sign-plate strong { font-size: 1.6rem; }
+  .hero-sign-caption { letter-spacing: 0.03em; font-size: 0.66rem; }
+}
+
+/* Touch screens: mandatory snapping with a forced stop at every step fights
+   the finger (flicks get cut short, steps taller than the screen snap back,
+   and the browser bar resizing the viewport re-snaps the page). Snap only
+   when the scroll ends close to a step. */
+@media (pointer: coarse) {
+  html { scroll-snap-type: y proximity; }
+  html .hero,
+  html .step,
+  html .stage .project,
+  html.js .stage-track,
+  html.js .stage-spacer { scroll-snap-stop: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {

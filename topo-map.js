@@ -437,6 +437,9 @@
     // The pointer is tracked on the whole window, because page content sits on
     // top of the map and would otherwise swallow the events.
     function updatePointer(event) {
+      // A finger on a touch screen is scrolling, not exploring the map; raising
+      // a bump there would redraw the canvas during every swipe.
+      if (event.pointerType === "touch") return;
       const rect = canvas.getBoundingClientRect();
       pointer.x = event.clientX - rect.left;
       pointer.y = event.clientY - rect.top;

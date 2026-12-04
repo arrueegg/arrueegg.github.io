@@ -468,11 +468,13 @@
   // The contour map stays fixed behind the page. A paper-coloured veil thickens
   // as the header scrolls away, so the map turns into a quiet texture for reading.
   const hero = document.querySelector(".hero");
+  const mapVeil = document.querySelector(".map-veil");
   const navHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-height"));
 
   function updateMapVeil() {
     const progress = Math.min(1, window.scrollY / Math.max(1, hero.offsetHeight * 0.8));
-    document.documentElement.style.setProperty("--map-veil-progress", progress.toFixed(3));
+    // Set on the veil itself: on the root it would restyle the whole page every frame
+    mapVeil.style.setProperty("--map-veil-progress", progress.toFixed(3));
   }
 
   // On large screens publications and projects are pinned stages: one screen
@@ -562,9 +564,26 @@
     return direction > 0 ? window.scrollY < stepEnd - screenHeight - 2 : window.scrollY > positions[index] + 2;
   }
 
+  // Only a classic notched mouse wheel is stepped by hand. Trackpads send a fast
+  // stream of small deltas with a long momentum tail: quick repeated swipes chain
+  // into one endless "gesture" that gets swallowed, so the page seems stuck.
+  // A notched wheel reports whole multiples of 120 in wheelDeltaY (or line/page
+  // deltas); the first event that doesn't marks the device as a trackpad (or a
+  // free-spinning wheel), whose scrolling is then left to native CSS snapping.
+  let usesSmoothScrollDevice = false;
+  function isNotchedWheel(event) {
+    if (usesSmoothScrollDevice) return false;
+    if (event.deltaMode !== 0) return true;
+    const notches = event.wheelDeltaY;
+    if (typeof notches === "number" && notches !== 0 && notches % 120 === 0) return true;
+    usesSmoothScrollDevice = true;
+    return false;
+  }
+
   window.addEventListener("wheel", (event) => {
     const isVertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
     if (event.ctrlKey || !isVertical) return; // pinch-zoom and sideways scrolling stay native
+    if (!isNotchedWheel(event)) return;
     const direction = Math.sign(event.deltaY);
     const now = performance.now();
     const continuesGesture = now - lastWheelTime < WHEEL_GESTURE_PAUSE_MS;
@@ -593,12 +612,57 @@
   const navLinks = new Map(
     [...document.querySelectorAll('.nav a[href^="#"]')].map((link) => [link.hash.slice(1), link])
   );
+  const nav = document.querySelector(".nav");
   const chapterObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      navLinks.get(entry.target.id)?.classList.toggle("is-current", entry.isIntersecting);
+      const link = navLinks.get(entry.target.id);
+      link?.classList.toggle("is-current", entry.isIntersecting);
+      // On narrow screens the bar scrolls sideways: bring the current link into view
+      if (link && entry.isIntersecting && nav.scrollWidth > nav.clientWidth) {
+        const left = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+        nav.scrollTo({ left, behavior: prefersReducedMotion.matches ? "auto" : "smooth" });
+      }
     }
   }, { rootMargin: "-45% 0px -45% 0px" });
   document.querySelectorAll(".chapter").forEach((chapter) => chapterObserver.observe(chapter));
+
+  // Fade the bar's edges where more links are hidden, so it reads as scrollable.
+  function updateNavOverflow() {
+    const hiddenRight = nav.scrollWidth - nav.clientWidth - nav.scrollLeft;
+    nav.classList.toggle("has-more-left", nav.scrollLeft > 2);
+    nav.classList.toggle("has-more-right", hiddenRight > 2);
+  }
+  nav.addEventListener("scroll", updateNavOverflow, { passive: true });
+  window.addEventListener("resize", updateNavOverflow);
+  updateNavOverflow();
+
+  // On the pinned stages each entry on the trail is a waypoint: clicking one
+  // scrolls to its screen, which opens it. Links inside an entry still work.
+  for (const track of stageTracks) {
+    track.querySelectorAll(".project").forEach((entry, index) => {
+      const title = entry.querySelector("h3");
+      const goToEntry = () => {
+        const screenHeight = track.querySelector(".stage-spacer").offsetHeight;
+        if (screenHeight === 0 || entry.classList.contains("is-active")) return;
+        // Entry 0 opens at the track's snap point, entry i at the (i-1)th spacer's
+        const snapTarget = index === 0 ? track : track.querySelectorAll(".stage-spacer")[index - 1];
+        window.scrollTo({
+          top: pageTop(snapTarget) - navHeight,
+          behavior: prefersReducedMotion.matches ? "auto" : "smooth",
+        });
+      };
+      entry.querySelector(".project-body").addEventListener("click", (event) => {
+        if (!event.target.closest("a")) goToEntry();
+      });
+      title.tabIndex = 0;
+      title.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          goToEntry();
+        }
+      });
+    });
+  }
 </script>
 </body>
 </html>
